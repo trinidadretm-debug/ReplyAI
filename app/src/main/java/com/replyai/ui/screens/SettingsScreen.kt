@@ -47,7 +47,8 @@ class SettingsViewModel @Inject constructor(
     private val chats: ChatRepository,
     private val knowledge: KnowledgeRepository,
     private val providers: ProviderRepository,
-    private val activity: ActivityRepository
+    private val activity: ActivityRepository,
+    private val appointments: AppointmentRepository
 ) : ViewModel() {
     val state = whatsApp.connectionState
     val account = whatsApp.account
@@ -84,7 +85,7 @@ class SettingsViewModel @Inject constructor(
     fun wipe(onDone: () -> Unit) = viewModelScope.launch {
         withContext(Dispatchers.IO) {
             runCatching { whatsApp.logout() }
-            chats.clearAll(); activity.clearAll(); knowledge.clearAll(); providers.clearKeys(); settings.clearAll()
+            chats.clearAll(); activity.clearAll(); appointments.clearAll(); knowledge.clearAll(); providers.clearKeys(); settings.clearAll()
         }
         onDone()
     }
@@ -158,6 +159,7 @@ fun SettingsScreen(nav: NavHostController, vm: SettingsViewModel = hiltViewModel
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionLabel("Agente")
                 SettingLink(Icons.AutoMirrored.Rounded.Rule, "Reglas") { nav.navigate(Routes.RULES) }
+                SettingLink(Icons.Rounded.CalendarMonth, "Citas y persona responsable") { nav.navigate(Routes.APPOINTMENTS) }
                 SettingLink(Icons.AutoMirrored.Rounded.MenuBook, "Biblioteca de conocimiento") { nav.navigate(Routes.KNOWLEDGE) }
                 SettingLink(Icons.Rounded.History, "Registros / historial de peticiones") { nav.navigate(Routes.LOGS) }
                 SettingLink(Icons.Rounded.EditNote, "Borradores pendientes") { nav.navigate(Routes.DRAFTS) }
@@ -184,7 +186,7 @@ fun SettingsScreen(nav: NavHostController, vm: SettingsViewModel = hiltViewModel
     when (confirm) {
         "logout" -> ConfirmDialog("Desvincular WhatsApp", "ReplyAI dejará de ser un dispositivo vinculado. Para volver a usarlo tendrás que escanear el QR otra vez.", "Desvincular", { vm.logout() }, { confirm = null }, danger = true)
         "history" -> ConfirmDialog("Borrar historial", "Se eliminarán chats, mensajes, borradores y registros guardados en el dispositivo.", "Borrar", { vm.clearHistory() }, { confirm = null }, danger = true)
-        "wipe" -> ConfirmDialog("Borrar todo", "Se desvinculará WhatsApp y se borrarán chats, biblioteca, API keys y ajustes. No se puede deshacer.", "Borrar todo", {
+        "wipe" -> ConfirmDialog("Borrar todo", "Se desvinculará WhatsApp y se borrarán chats, citas, biblioteca, API keys y ajustes. No se puede deshacer.", "Borrar todo", {
             vm.wipe {
                 AgentService.stop(context)
                 nav.navigate(Routes.ONBOARDING) { popUpTo(0) }

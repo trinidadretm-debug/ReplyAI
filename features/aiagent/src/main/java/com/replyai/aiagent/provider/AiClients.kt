@@ -127,8 +127,15 @@ class AnthropicProvider(private val api: AiHttpApi) : AiProvider {
     ): RawCompletion {
         val body = buildJsonObject {
             put("model", model)
-            put("max_tokens", maxTokens)
-            put("temperature", temperature.toDouble().coerceIn(0.0, 1.0))
+            if (acceptsTemperature(model)) {
+                put("max_tokens", maxTokens)
+                put("temperature", temperature.toDouble().coerceIn(0.0, 1.0))
+            } else {
+                // Los modelos nuevos rechazan temperature y razonan antes de contestar; ese razonamiento gasta max_tokens.
+                // Se pide poco esfuerzo y se deja margen para que la respuesta no llegue vacía o cortada.
+                put("max_tokens", maxTokens + THINKING_HEADROOM)
+                putJsonObject("output_config") { put("effort", "low") }
+            }
             put("system", system)
             putJsonArray("messages") {
                 normalizeTurns(turns).forEach { t ->
@@ -148,11 +155,24 @@ class AnthropicProvider(private val api: AiHttpApi) : AiProvider {
             }
         }
         val res = api.post("$baseUrl/v1/messages", headers(apiKey), body).jsonObject
+        if (res.s("stop_reason") == "refusal") throw IllegalStateException("El modelo rechazó responder a este mensaje")
         val text = res["content"]?.jsonArray.orEmpty()
             .mapNotNull { it.jsonObject.takeIf { o -> o.s("type") == "text" }?.s("text") }
             .joinToString("").trim()
         val usage = res["usage"]?.jsonObject
         return RawCompletion(text, usage?.i("input_tokens") ?: 0, usage?.i("output_tokens") ?: 0)
+    }
+
+    companion object {
+        internal const val THINKING_HEADROOM = 4_000
+        private val LEGACY_4 = Regex("claude-(?:opus|sonnet|haiku)-4(?:-(\\d{1,2}))?(?:-\\d{8})?")
+
+        /** Solo Claude 3.x y 4.0–4.6 aceptan temperature. Un modelo desconocido se trata como nuevo. */
+        internal fun acceptsTemperature(model: String): Boolean {
+            if (model.startsWith("claude-3")) return true
+            val m = LEGACY_4.matchEntire(model) ?: return false
+            return (m.groupValues[1].toIntOrNull() ?: 0) <= 6
+        }
     }
 }
 

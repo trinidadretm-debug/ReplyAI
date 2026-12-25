@@ -44,6 +44,7 @@ object Routes {
     const val RULES = "rules"
     const val LOGS = "logs"
     const val DRAFTS = "drafts"
+    const val APPOINTMENTS = "appointments"
     const val LINK = "link"
     const val SYNC = "sync"
     fun chat(id: String) = "chat/" + java.net.URLEncoder.encode(id, "UTF-8")
@@ -94,6 +95,7 @@ fun ReplyNavHost(startOnboarding: Boolean) {
             composable(Routes.RULES) { RulesScreen(onBack = { nav.popBackStack() }) }
             composable(Routes.LOGS) { LogsScreen(onBack = { nav.popBackStack() }) }
             composable(Routes.DRAFTS) { DraftsScreen(onBack = { nav.popBackStack() }) }
+            composable(Routes.APPOINTMENTS) { AppointmentsScreen(onBack = { nav.popBackStack() }, onOpenChat = { nav.navigate(Routes.chat(it)) }) }
             composable(Routes.LINK) { LinkScreen(onBack = { nav.popBackStack() }, onLinked = { nav.navigate(Routes.SYNC) { popUpTo(Routes.LINK) { inclusive = true } } }) }
             composable(Routes.SYNC) { SyncScreen(onBack = { nav.popBackStack() }) }
         }

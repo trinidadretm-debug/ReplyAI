@@ -6,6 +6,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.replyai.data.db.KnowledgeChunkEntity
 import com.replyai.data.db.ReplyDatabase
+import com.replyai.domain.model.BaseLibrary
 import com.replyai.domain.model.SourceStatus
 import com.replyai.domain.model.SourceType
 import dagger.assisted.Assisted
@@ -35,12 +36,16 @@ class KnowledgeIndexWorker @AssistedInject constructor(
             val extractor = DocumentExtractor(applicationContext)
             val progress: (Int) -> Unit = { p -> runBlocking { dao.setStatus(id, SourceStatus.PROCESSING.name, 5 + p * 75 / 100, null) } }
             val extracted = when (SourceType.valueOf(source.type)) {
-                SourceType.TEXT -> Extracted(source.rawText.orEmpty())
+                SourceType.TEXT -> Extracted(source.rawText.orEmpty().lines().filterNot { BaseLibrary.PLACEHOLDER in it }.joinToString("\n"))
+                SourceType.GUIDE -> return@withContext Result.success() // se envía completa: no se indexa
                 SourceType.PDF -> extractor.extractPdf(File(source.uri!!), progress)
                 SourceType.EXCEL -> extractor.extractExcel(File(source.uri!!), progress)
             }
             val chunks = Chunker.chunk(extracted.text)
-            if (chunks.isEmpty()) throw IllegalStateException("No se encontró texto para indexar")
+            if (chunks.isEmpty()) throw IllegalStateException(
+                if (BaseLibrary.PLACEHOLDER in source.rawText.orEmpty()) "Completa la plantilla: sustituye ${BaseLibrary.PLACEHOLDER} por tus datos"
+                else "No se encontró texto para indexar"
+            )
             dao.deleteChunks(id)
             dao.setStatus(id, SourceStatus.PROCESSING.name, 85, null)
             chunks.chunked(50).forEachIndexed { batch, list ->

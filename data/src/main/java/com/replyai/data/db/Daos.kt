@@ -50,6 +50,12 @@ interface ChatDao {
     @Query("UPDATE chats SET selected = :selected WHERE chatId = :chatId")
     suspend fun setSelected(chatId: String, selected: Boolean)
 
+    @Query(
+        """SELECT EXISTS(SELECT 1 FROM chats WHERE selected = 1 AND (chatId = :chatId OR chatId IN
+           (SELECT o.jid FROM contacts o JOIN contacts me ON me.phone = o.phone WHERE me.jid = :chatId AND me.phone != '')))"""
+    )
+    suspend fun isSelected(chatId: String): Boolean
+
     @Query("SELECT COUNT(*) FROM chats")
     suspend fun count(): Int
 
@@ -118,6 +124,12 @@ interface KnowledgeDao {
 
     @Query("UPDATE knowledge_sources SET enabled = :enabled WHERE id = :id")
     suspend fun setEnabled(id: Long, enabled: Boolean)
+
+    @Query("SELECT rawText FROM knowledge_sources WHERE type = 'GUIDE' AND enabled = 1 ORDER BY id")
+    suspend fun activeGuides(): List<String?>
+
+    @Query("SELECT * FROM knowledge_sources WHERE baseKey = :key LIMIT 1")
+    suspend fun byBaseKey(key: String): KnowledgeSourceEntity?
 
     @Query("DELETE FROM knowledge_sources WHERE id = :id")
     suspend fun deleteSource(id: Long)
@@ -209,6 +221,33 @@ interface ProviderDao {
         deleteModels(providerId)
         insertModels(models)
     }
+}
+
+@Dao
+interface AppointmentDao {
+    @Query("SELECT * FROM appointments ORDER BY startsAt")
+    fun observeAll(): Flow<List<AppointmentEntity>>
+
+    @Query("SELECT * FROM appointments WHERE id = :id")
+    suspend fun get(id: Long): AppointmentEntity?
+
+    @Query("SELECT * FROM appointments WHERE status = 'SCHEDULED' AND startsAt + minutes * 60000 > :now ORDER BY startsAt")
+    suspend fun scheduledEndingAfter(now: Long): List<AppointmentEntity>
+
+    @Insert
+    suspend fun insert(appointment: AppointmentEntity): Long
+
+    @Query("UPDATE appointments SET status = :status WHERE id = :id")
+    suspend fun setStatus(id: Long, status: String)
+
+    @Query("UPDATE appointments SET forwarded = 1 WHERE id = :id")
+    suspend fun setForwarded(id: Long)
+
+    @Query("DELETE FROM appointments WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("DELETE FROM appointments")
+    suspend fun deleteAll()
 }
 
 data class DayCount(val day: String, val total: Int)

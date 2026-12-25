@@ -23,10 +23,12 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.replyai.domain.model.BaseLibrary
 import com.replyai.domain.model.KnowledgeSource
 import com.replyai.domain.model.SourceStatus
 import com.replyai.domain.model.SourceType
@@ -52,12 +54,23 @@ class KnowledgeViewModel @Inject constructor(
     val preview = MutableStateFlow<Pair<String, String>?>(null)
 
     fun add(uri: String, name: String, type: SourceType, size: Long) = viewModelScope.launch { repo.addDocument(uri, name, type, size) }
-    fun addText(title: String, text: String) = viewModelScope.launch { repo.addText(title, text) }
+    val editor = MutableStateFlow<EditorState?>(null)
+
+    fun newText(type: SourceType) { editor.value = EditorState(null, type, "", "") }
+    fun edit(s: KnowledgeSource) = viewModelScope.launch { editor.value = EditorState(s.id, s.type, s.name, repo.content(s.id)) }
+    fun save(e: EditorState, title: String, text: String) = viewModelScope.launch {
+        if (e.id == null) repo.addText(title, text, e.type) else repo.updateText(e.id, title, text)
+        editor.value = null
+    }
+    fun restoreBase() = viewModelScope.launch { repo.restoreBase() }
     fun toggle(s: KnowledgeSource) = viewModelScope.launch { repo.setEnabled(s.id, !s.enabled) }
     fun reindex(s: KnowledgeSource) = viewModelScope.launch { repo.reindex(s.id) }
     fun delete(s: KnowledgeSource) = viewModelScope.launch { repo.delete(s.id) }
     fun showPreview(s: KnowledgeSource) = viewModelScope.launch { preview.value = s.name to repo.preview(s.id).ifBlank { "Aún no hay texto indexado." } }
 }
+
+/** Texto o guía que se está escribiendo. id nulo = nuevo. */
+data class EditorState(val id: Long?, val type: SourceType, val title: String, val text: String)
 
 @Composable
 fun KnowledgeScreen(onBack: () -> Unit, vm: KnowledgeViewModel = hiltViewModel()) {
@@ -65,10 +78,9 @@ fun KnowledgeScreen(onBack: () -> Unit, vm: KnowledgeViewModel = hiltViewModel()
     val useKnowledge by vm.useKnowledge.collectAsStateWithLifecycle()
     val preview by vm.preview.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var title by rememberSaveable { mutableStateOf("") }
-    var text by rememberSaveable { mutableStateOf("") }
+    val editor by vm.editor.collectAsStateWithLifecycle()
+    var confirmRestore by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf<KnowledgeSource?>(null) }
-    var textDialog by remember { mutableStateOf(false) }
 
     fun picked(uri: Uri?, type: SourceType) {
         uri ?: return
@@ -105,7 +117,7 @@ fun KnowledgeScreen(onBack: () -> Unit, vm: KnowledgeViewModel = hiltViewModel()
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("Añadir conocimiento", style = MaterialTheme.typography.titleSmall, color = RA.c.text)
+            Text("Añadir información del negocio", style = MaterialTheme.typography.titleSmall, color = RA.c.text)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.weight(1f)) { PrimaryButton("PDF", onClick = { pdfPicker.launch(arrayOf("application/pdf")) }, height = 44.dp) }
                 Box(Modifier.weight(1f)) {
@@ -113,52 +125,43 @@ fun KnowledgeScreen(onBack: () -> Unit, vm: KnowledgeViewModel = hiltViewModel()
                         excelPicker.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel"))
                     })
                 }
-                Box(Modifier.weight(1f)) { PrimaryButton("Texto", color = RA.c.primary, height = 44.dp, onClick = { textDialog = true }) }
+                Box(Modifier.weight(1f)) { PrimaryButton("Texto", color = RA.c.primary, height = 44.dp, onClick = { vm.newText(SourceType.TEXT) }) }
             }
         }
 
         when {
             sources == null -> repeat(3) { ShimmerBlock(height = 66.dp) }
-            sources!!.isEmpty() -> RCard(Modifier.fillMaxWidth()) {
-                Text("Todavía no hay fuentes. Sube tu catálogo, lista de precios, horarios o preguntas frecuentes.", style = MaterialTheme.typography.bodyMedium, color = RA.c.textMuted)
-            }
-            else -> sources!!.forEach { s ->
-                SourceRow(s, onToggle = { vm.toggle(s) }, onPreview = { vm.showPreview(s) }, onReindex = { vm.reindex(s) }, onDelete = { confirmDelete = s })
-            }
-        }
+            else -> {
+                val (guides, documents) = sources!!.partition { it.type == SourceType.GUIDE }
+                @Composable
+                fun row(s: KnowledgeSource) = SourceRow(
+                    s, onToggle = { vm.toggle(s) }, onEdit = { vm.edit(s) }, onPreview = { vm.showPreview(s) },
+                    onReindex = { vm.reindex(s) }, onDelete = { confirmDelete = s }
+                )
 
-        RCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionLabel("Pegar texto o prompt")
-                RTextField(title, { title = it }, placeholder = "Título (p. ej. Horarios y políticas)", modifier = Modifier.fillMaxWidth())
-                RTextField(text, { text = it }, placeholder = "Horarios, preguntas frecuentes, políticas…", minLines = 3, maxLines = 10, modifier = Modifier.fillMaxWidth())
-                PrimaryButton("Guardar en la biblioteca", height = 42.dp, enabled = text.isNotBlank(), onClick = {
-                    vm.addText(title.trim(), text.trim()); title = ""; text = ""
-                })
+                SectionLabel("Información del negocio")
+                Text("La IA busca aquí los datos que necesita para cada pregunta.", style = MaterialTheme.typography.bodySmall, color = RA.c.textMuted)
+                if (documents.isEmpty()) RCard(Modifier.fillMaxWidth()) {
+                    Text("Todavía no hay fuentes. Sube tu catálogo, lista de precios, horarios o preguntas frecuentes.", style = MaterialTheme.typography.bodyMedium, color = RA.c.textMuted)
+                }
+                documents.forEach { row(it) }
+
+                SectionLabel("Guías de atención al cliente")
+                Text("Instrucciones que la IA sigue en todas las conversaciones. Toca una para editarla.", style = MaterialTheme.typography.bodySmall, color = RA.c.textMuted)
+                guides.sortedBy { it.id }.forEach { row(it) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.weight(1f)) { OutlineButton("Nueva guía", onClick = { vm.newText(SourceType.GUIDE) }) }
+                    Box(Modifier.weight(1f)) { OutlineButton("Restaurar base", onClick = { confirmRestore = true }) }
+                }
             }
         }
     }
 
-    if (textDialog) {
-        var dTitle by remember { mutableStateOf("") }
-        var dText by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { textDialog = false }, containerColor = RA.c.surface, shape = RoundedCornerShape(24.dp),
-            title = { Text("Añadir texto", style = MaterialTheme.typography.titleLarge, color = RA.c.text) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    RTextField(dTitle, { dTitle = it }, placeholder = "Título", modifier = Modifier.fillMaxWidth())
-                    RTextField(dText, { dText = it }, placeholder = "Pega aquí horarios, FAQ, políticas…", minLines = 5, maxLines = 12, modifier = Modifier.fillMaxWidth())
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { vm.addText(dTitle.trim(), dText.trim()); textDialog = false }, enabled = dText.isNotBlank()) {
-                    Text("Guardar en la biblioteca", color = RA.c.primaryStrong)
-                }
-            },
-            dismissButton = { TextButton({ textDialog = false }) { Text("Cancelar", color = RA.c.textMuted) } }
-        )
-    }
+    editor?.let { e -> TextEditorDialog(e, onDismiss = { vm.editor.value = null }, onSave = { t, b -> vm.save(e, t, b) }) }
+    if (confirmRestore) ConfirmDialog(
+        "Restaurar guías predefinidas", "Las guías que vinieron con la app vuelven a su texto original y reaparecen las que borraste. Las tuyas y los datos de tu negocio no cambian.",
+        "Restaurar", onConfirm = { vm.restoreBase() }, onDismiss = { confirmRestore = false }
+    )
     confirmDelete?.let { s ->
         ConfirmDialog("Eliminar fuente", "Se borrará «${s.name}» y su índice del dispositivo.", "Eliminar", onConfirm = { vm.delete(s) }, onDismiss = { confirmDelete = null }, danger = true)
     }
@@ -173,27 +176,65 @@ fun KnowledgeScreen(onBack: () -> Unit, vm: KnowledgeViewModel = hiltViewModel()
 }
 
 @Composable
-private fun SourceRow(s: KnowledgeSource, onToggle: () -> Unit, onPreview: () -> Unit, onReindex: () -> Unit, onDelete: () -> Unit) {
+private fun TextEditorDialog(e: EditorState, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
+    var title by rememberSaveable(e.id) { mutableStateOf(e.title) }
+    var text by rememberSaveable(e.id) { mutableStateOf(e.text) }
+    val guide = e.type == SourceType.GUIDE
+    AlertDialog(
+        // Tocar fuera no cierra: se perdería lo escrito.
+        onDismissRequest = onDismiss, properties = DialogProperties(dismissOnClickOutside = false),
+        containerColor = RA.c.surface, shape = RoundedCornerShape(24.dp),
+        title = {
+            Text(
+                (if (e.id == null) "Añadir " else "Editar ") + (if (guide) "guía" else "texto"),
+                style = MaterialTheme.typography.titleLarge, color = RA.c.text
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                RTextField(title, { title = it }, placeholder = "Título", modifier = Modifier.fillMaxWidth())
+                RTextField(
+                    text, { text = it }, minLines = 6, maxLines = 14, modifier = Modifier.fillMaxWidth(),
+                    placeholder = if (guide) "Cómo debe actuar la IA ante una situación…" else "Pega aquí horarios, precios, políticas…"
+                )
+                if (BaseLibrary.PLACEHOLDER in text) Text(
+                    "Sustituye ${BaseLibrary.PLACEHOLDER} por tus datos. Las líneas sin completar no se usan.",
+                    style = MaterialTheme.typography.labelSmall, color = RA.c.textMuted
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(title.trim(), text.trim()) }, enabled = text.isNotBlank()) { Text("Guardar", color = RA.c.primaryStrong) }
+        },
+        dismissButton = { TextButton(onDismiss) { Text("Cancelar", color = RA.c.textMuted) } }
+    )
+}
+
+@Composable
+private fun SourceRow(s: KnowledgeSource, onToggle: () -> Unit, onEdit: () -> Unit, onPreview: () -> Unit, onReindex: () -> Unit, onDelete: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     val (label, bg, fg) = when (s.type) {
         SourceType.PDF -> Triple("PDF", RA.c.orangeSoft, RA.c.orangeText)
         SourceType.EXCEL -> Triple("XLS", RA.c.greenSoft, RA.c.greenText)
         SourceType.TEXT -> Triple("TXT", RA.c.blueSoft, RA.c.blueText)
+        SourceType.GUIDE -> Triple("GUÍA", RA.c.orangeSoft, RA.c.orangeText)
     }
-    RCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
+    RCard(Modifier.fillMaxWidth(), onClick = if (s.isEditable) onEdit else null, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(bg), contentAlignment = Alignment.Center) {
                 Text(label, style = MaterialTheme.typography.labelMedium, color = fg)
             }
             Column(Modifier.weight(1f)) {
-                Text(s.name, style = MaterialTheme.typography.titleSmall, color = if (s.enabled) RA.c.text else RA.c.textMuted, maxLines = 1)
+                Text(s.name, style = MaterialTheme.typography.titleSmall, color = if (s.enabled) RA.c.text else RA.c.textMuted, maxLines = 2)
                 val detail = when {
                     s.status == SourceStatus.PROCESSING -> "Procesando…"
                     s.status == SourceStatus.ERROR -> s.error ?: "Error"
                     s.type == SourceType.PDF -> "${s.pages ?: 0} páginas · ${formatSize(s.sizeBytes)}"
                     s.type == SourceType.EXCEL -> "${s.sheets ?: 0} hojas · ${s.rows ?: 0} filas"
+                    s.type == SourceType.GUIDE -> formatWords(s.words ?: 0)
+                    s.chunkCount == 0 -> "Toca para completar tus datos"
                     else -> "Texto · ${formatWords(s.words ?: 0)}"
-                } + if (!s.enabled) " · desactivada" else ""
+                }
                 Text(detail, style = MaterialTheme.typography.labelSmall, color = if (s.status == SourceStatus.ERROR) RA.c.danger else RA.c.textMuted, maxLines = 2)
                 if (s.status == SourceStatus.PROCESSING) {
                     Spacer(Modifier.height(6.dp))
@@ -204,7 +245,11 @@ private fun SourceRow(s: KnowledgeSource, onToggle: () -> Unit, onPreview: () ->
                 }
             }
             when (s.status) {
-                SourceStatus.INDEXED -> StatusChip("Indexado", ChipKind.GREEN)
+                SourceStatus.INDEXED -> when {
+                    !s.enabled -> StatusChip("Apagada", ChipKind.NEUTRAL)
+                    s.type == SourceType.GUIDE -> StatusChip("En uso", ChipKind.GREEN)
+                    else -> StatusChip("Indexado", ChipKind.GREEN)
+                }
                 SourceStatus.PROCESSING -> StatusChip("${s.progress}%", ChipKind.ORANGE)
                 SourceStatus.ERROR -> StatusChip("Error", ChipKind.RED)
             }
@@ -212,8 +257,11 @@ private fun SourceRow(s: KnowledgeSource, onToggle: () -> Unit, onPreview: () ->
                 IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreHoriz, "Opciones de ${s.name}", tint = RA.c.textMuted) }
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem({ Text(if (s.enabled) "Desactivar" else "Activar") }, { menu = false; onToggle() }, leadingIcon = { Icon(if (s.enabled) Icons.Rounded.ToggleOff else Icons.Rounded.ToggleOn, null) })
-                    DropdownMenuItem({ Text("Previsualizar") }, { menu = false; onPreview() }, leadingIcon = { Icon(Icons.Rounded.Visibility, null) })
-                    DropdownMenuItem({ Text(if (s.status == SourceStatus.ERROR) "Reintentar" else "Reindexar") }, { menu = false; onReindex() }, leadingIcon = { Icon(Icons.Rounded.Refresh, null) })
+                    if (s.isEditable) DropdownMenuItem({ Text("Editar") }, { menu = false; onEdit() }, leadingIcon = { Icon(Icons.Rounded.Edit, null) })
+                    if (s.type != SourceType.GUIDE) {
+                        DropdownMenuItem({ Text("Previsualizar") }, { menu = false; onPreview() }, leadingIcon = { Icon(Icons.Rounded.Visibility, null) })
+                        DropdownMenuItem({ Text(if (s.status == SourceStatus.ERROR) "Reintentar" else "Reindexar") }, { menu = false; onReindex() }, leadingIcon = { Icon(Icons.Rounded.Refresh, null) })
+                    }
                     DropdownMenuItem({ Text("Eliminar", color = RA.c.danger) }, { menu = false; onDelete() }, leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = RA.c.danger) })
                 }
             }

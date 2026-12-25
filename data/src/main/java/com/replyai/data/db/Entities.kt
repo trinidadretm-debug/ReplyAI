@@ -70,7 +70,8 @@ data class KnowledgeSourceEntity(
     val error: String? = null,
     val enabled: Boolean = true,
     val chunkCount: Int = 0,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val baseKey: String? = null
 )
 
 @Entity(tableName = "knowledge_chunks", indices = [Index("sourceId")])
@@ -134,6 +135,21 @@ data class DraftEntity(
     val incomingText: String,
     val proposedReply: String,
     val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "appointments", indices = [Index("startsAt")])
+data class AppointmentEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val chatId: String,
+    val clientName: String,
+    val phone: String?,
+    val service: String,
+    val notes: String,
+    val startsAt: Long,
+    val minutes: Int,
+    val status: String,
+    val forwarded: Boolean,
+    val createdAt: Long
 )
 
 /** Una fila por respuesta enviada: alimenta estadísticas y el límite por contacto/hora. */

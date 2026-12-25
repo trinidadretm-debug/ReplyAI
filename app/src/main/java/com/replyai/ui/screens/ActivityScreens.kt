@@ -14,6 +14,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.replyai.aiagent.AgentEngine
+import com.replyai.domain.model.AgentReply
+import com.replyai.domain.model.AppointmentPlanner
 import com.replyai.domain.model.Draft
 import com.replyai.domain.repository.ActivityRepository
 import com.replyai.ui.components.*
@@ -62,7 +64,8 @@ fun DraftsScreen(onBack: () -> Unit, vm: ActivityViewModel = hiltViewModel()) {
             }
         }
         drafts.forEach { d ->
-            var text by remember(d.id) { mutableStateOf(d.proposedReply) }
+            val reply = remember(d.id) { AgentReply.parse(d.proposedReply) }
+            var text by remember(d.id) { mutableStateOf(reply.text) }
             RCard(Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -70,6 +73,7 @@ fun DraftsScreen(onBack: () -> Unit, vm: ActivityViewModel = hiltViewModel()) {
                         Text(time(d.createdAt), style = MaterialTheme.typography.labelSmall, color = RA.c.textMuted)
                     }
                     ChatBubble(d.incomingText, fromMe = false)
+                    actionLabel(reply)?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = RA.c.blueText) }
                     RTextField(text, { text = it }, minLines = 2, maxLines = 6, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(Modifier.weight(1f)) { OutlineButton("Descartar", onClick = { vm.discard(d) }, height = 42.dp) }
@@ -79,6 +83,14 @@ fun DraftsScreen(onBack: () -> Unit, vm: ActivityViewModel = hiltViewModel()) {
             }
         }
     }
+}
+
+/** Lo que hará la app además de enviar el mensaje. */
+private fun actionLabel(r: AgentReply): String? = when {
+    r.appointment != null -> "Al enviar reserva: " + AppointmentPlanner.format(r.appointment!!.start) + " · " + r.appointment!!.service
+    r.cancelAppointment -> "Al enviar cancela su próxima cita"
+    r.handoff != null -> "Al enviar lo pasa a una persona"
+    else -> null
 }
 
 @Composable

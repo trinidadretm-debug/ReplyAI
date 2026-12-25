@@ -1,5 +1,12 @@
 package com.replyai.data.repository
 
+import com.replyai.domain.model.BaseLibrary
+import com.replyai.domain.model.BaseSource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import android.content.Context
 import android.net.Uri
 import androidx.work.*
@@ -27,13 +34,69 @@ class KnowledgeRepositoryImpl @Inject constructor(
     private val dao get() = db.knowledgeDao()
     private val dir: File get() = File(context.filesDir, "knowledge").apply { mkdirs() }
 
+    private val prefs = context.getSharedPreferences("replyai_library", Context.MODE_PRIVATE)
+    private val baseLock = Mutex()
+
+    init {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { seedBase() }
+    }
+
+    /** Inserta las fuentes predefinidas una sola vez: si el usuario borra una, no reaparece sola. */
+    private suspend fun seedBase() = baseLock.withLock {
+        val received = prefs.getStringSet(KEY_RECEIVED, emptySet()).orEmpty()
+        if (prefs.getInt(KEY_VERSION, 0) >= BaseLibrary.VERSION) return@withLock
+        BaseLibrary.sources.filter { it.key !in received && dao.byBaseKey(it.key) == null }.forEach { insertBase(it) }
+        prefs.edit().putStringSet(KEY_RECEIVED, BaseLibrary.sources.map { it.key }.toSet()).putInt(KEY_VERSION, BaseLibrary.VERSION).apply()
+    }
+
+    private suspend fun insertBase(b: BaseSource) {
+        dao.insertSource(textEntity(b.type, b.name, b.text).copy(baseKey = b.key, enabled = b.enabled, status = SourceStatus.INDEXED.name))
+    }
+
+    private fun textEntity(type: SourceType, name: String, text: String) = KnowledgeSourceEntity(
+        type = type.name, name = name, rawText = text, sizeBytes = text.toByteArray().size.toLong(),
+        words = text.split(Regex("\\s+")).count { it.isNotBlank() },
+        status = (if (type == SourceType.GUIDE) SourceStatus.INDEXED else SourceStatus.PROCESSING).name
+    )
+
+    override suspend fun content(sourceId: Long): String = dao.source(sourceId)?.rawText.orEmpty()
+
+    override suspend fun updateText(sourceId: Long, title: String, text: String) {
+        val current = dao.source(sourceId) ?: return
+        val type = SourceType.valueOf(current.type)
+        val updated = textEntity(type, title.ifBlank { current.name }, text)
+        dao.updateSource(
+            updated.copy(
+                id = current.id, createdAt = current.createdAt, baseKey = current.baseKey, chunkCount = current.chunkCount,
+                // Completar la plantilla del negocio la pone en uso.
+                enabled = current.enabled || (type == SourceType.TEXT && current.baseKey != null)
+            )
+        )
+        if (type == SourceType.TEXT) enqueue(sourceId)
+    }
+
+    override suspend fun restoreBase() = baseLock.withLock {
+        for (b in BaseLibrary.sources) {
+            val current = dao.byBaseKey(b.key)
+            when {
+                current == null -> insertBase(b)
+                // La plantilla contiene datos del negocio escritos por el usuario: no se pisa.
+                b.type == SourceType.GUIDE -> dao.updateSource(
+                    textEntity(b.type, b.name, b.text).copy(id = current.id, createdAt = current.createdAt, baseKey = b.key)
+                )
+            }
+        }
+    }
+
+    override suspend fun activeGuides(): List<String> = dao.activeGuides().mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }
+
     override fun sources(): Flow<List<KnowledgeSource>> = dao.observeSources().map { list ->
         list.map {
             KnowledgeSource(
                 id = it.id, type = SourceType.valueOf(it.type), name = it.name, sizeBytes = it.sizeBytes,
                 pages = it.pages, sheets = it.sheets, rows = it.rows, words = it.words,
                 status = SourceStatus.valueOf(it.status), progress = it.progress, error = it.error,
-                enabled = it.enabled, chunkCount = it.chunkCount, createdAt = it.createdAt
+                enabled = it.enabled, chunkCount = it.chunkCount, createdAt = it.createdAt, baseKey = it.baseKey
             )
         }
     }
@@ -54,14 +117,10 @@ class KnowledgeRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun addText(title: String, text: String) {
-        val id = dao.insertSource(
-            KnowledgeSourceEntity(
-                type = SourceType.TEXT.name, name = title.ifBlank { "Texto " + java.text.SimpleDateFormat("dd/MM HH:mm").format(java.util.Date()) },
-                rawText = text, sizeBytes = text.toByteArray().size.toLong(), status = SourceStatus.PROCESSING.name
-            )
-        )
-        enqueue(id)
+    override suspend fun addText(title: String, text: String, type: SourceType) {
+        val name = title.ifBlank { (if (type == SourceType.GUIDE) "Guía " else "Texto ") + java.text.SimpleDateFormat("dd/MM HH:mm").format(java.util.Date()) }
+        val id = dao.insertSource(textEntity(type, name, text))
+        if (type == SourceType.TEXT) enqueue(id)
     }
 
     override suspend fun reindex(sourceId: Long) {
@@ -99,7 +158,8 @@ class KnowledgeRepositoryImpl @Inject constructor(
         dao.deleteAllChunks()
         dao.deleteAllSources()
         dir.listFiles()?.forEach { it.delete() }
-        Unit
+        prefs.edit().clear().commit()
+        seedBase()
     }
 
     private fun enqueue(id: Long) {
@@ -110,4 +170,9 @@ class KnowledgeRepositoryImpl @Inject constructor(
     }
 
     private fun workName(id: Long) = "knowledge_index_$id"
+
+    private companion object {
+        const val KEY_VERSION = "base_version"
+        const val KEY_RECEIVED = "base_received"
+    }
 }

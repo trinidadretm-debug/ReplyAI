@@ -53,7 +53,18 @@ class ChatRepositoryImpl @Inject constructor(private val db: ReplyDatabase) : Ch
         db.chatDao().setSelected(chatId, selected)
     }
 
-    override suspend fun isSelected(chatId: String): Boolean = db.chatDao().get(chatId)?.selected == true
+    override suspend fun isSelected(chatId: String): Boolean = db.chatDao().isSelected(chatId)
+
+    override suspend fun phoneOf(chatId: String): String? =
+        db.contactDao().get(chatId)?.phone?.takeIf { it.isNotBlank() }
+            ?: chatId.takeIf { it.endsWith("@s.whatsapp.net") }?.substringBefore("@")
+
+    override suspend fun isSameContact(chatId: String, otherChatId: String): Boolean {
+        if (chatId == otherChatId) return true
+        if (chatId.endsWith("@g.us") || otherChatId.endsWith("@g.us")) return false
+        val phone = phoneOf(chatId) ?: return false
+        return phone == phoneOf(otherChatId)
+    }
 
     override suspend fun saveOutgoing(chatId: String, id: String, text: String, byAi: Boolean, latencyMs: Long?) {
         ensureChat(chatId)

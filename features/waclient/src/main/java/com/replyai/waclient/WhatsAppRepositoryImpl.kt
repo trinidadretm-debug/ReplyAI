@@ -281,7 +281,9 @@ class WhatsAppRepositoryImpl @Inject constructor(
         if (!msg.isStatus) {
             saveMessages(msg.chatId, listOf(msg.toEntity()), chatName = null, isGroup = msg.isGroup)
             db.chatDao().touch(msg.chatId, preview(msg), msg.timestamp, if (msg.fromMe) 0 else 1)
-            if (!msg.fromMe && !msg.isGroup && msg.pushName.isNotBlank()) upsertContact(msg.chatId, pushName = msg.pushName)
+            // En chats con ID oculto (LID), WhatsApp adjunta el número real: permite reconocer que es la misma persona.
+            val phone = data.str("senderAlt")?.takeIf { !msg.fromMe && !msg.isGroup && it.endsWith("@s.whatsapp.net") }?.substringBefore("@")
+            if (!msg.fromMe && !msg.isGroup && (msg.pushName.isNotBlank() || phone != null)) upsertContact(msg.chatId, pushName = msg.pushName, phone = phone)
             if (msg.fromMe) db.chatDao().clearUnread(msg.chatId)
         }
         _incoming.emit(msg)
@@ -340,7 +342,7 @@ class WhatsAppRepositoryImpl @Inject constructor(
         updateCounts()
     }
 
-    private suspend fun upsertContact(jid: String, agendaName: String? = null, pushName: String? = null) {
+    private suspend fun upsertContact(jid: String, agendaName: String? = null, pushName: String? = null, phone: String? = null) {
         val existing = db.contactDao().get(jid)
         val isLid = jid.endsWith("@lid")
         db.contactDao().upsert(
@@ -349,7 +351,7 @@ class WhatsAppRepositoryImpl @Inject constructor(
                 agendaName = agendaName?.takeIf { it.isNotBlank() } ?: existing?.agendaName,
                 pushName = pushName?.takeIf { it.isNotBlank() } ?: existing?.pushName,
                 businessName = existing?.businessName,
-                phone = existing?.phone ?: jid.takeIf { it.endsWith("@s.whatsapp.net") }?.substringBefore("@"),
+                phone = existing?.phone?.takeIf { it.isNotBlank() } ?: phone ?: jid.takeIf { it.endsWith("@s.whatsapp.net") }?.substringBefore("@"),
                 photoUrl = existing?.photoUrl,
                 isLid = isLid,
                 isGroup = jid.endsWith("@g.us")

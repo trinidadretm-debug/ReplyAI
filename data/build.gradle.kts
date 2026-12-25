@@ -35,6 +35,11 @@ android {
     }
 }
 
+// Esquemas de Room versionados: hacen falta para escribir y probar migraciones.
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     api(project(":domain"))
     implementation(project(":core:common"))

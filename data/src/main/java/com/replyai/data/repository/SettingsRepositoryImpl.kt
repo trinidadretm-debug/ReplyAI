@@ -10,14 +10,11 @@ import com.replyai.data.db.ProviderEntity
 import com.replyai.data.db.ReplyDatabase
 import com.replyai.domain.model.AgentRules
 import com.replyai.domain.model.AgentSettings
+import com.replyai.domain.model.AppointmentSettings
 import com.replyai.domain.model.ModelRef
 import com.replyai.domain.repository.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
@@ -39,25 +36,12 @@ class SettingsRepositoryImpl @Inject constructor(
     private object Keys {
         val AGENT = stringPreferencesKey("agent_settings")
         val RULES = stringPreferencesKey("agent_rules")
+        val APPOINTMENTS = stringPreferencesKey("appointments")
         val THEME = stringPreferencesKey("theme_mode")
         val LANGUAGE = stringPreferencesKey("language")
         val ONBOARDING = booleanPreferencesKey("onboarding_done")
         val PRIMARY = stringPreferencesKey("primary_model")
         val FALLBACK = stringPreferencesKey("fallback_model")
-        val AGENT_ON_MIGRATED = booleanPreferencesKey("agent_default_on_migrated")
-    }
-
-    init {
-        // El agente ahora viene activo por defecto: se enciende una sola vez en instalaciones que lo guardaron apagado.
-        // Después se respeta lo que elija el usuario con el interruptor.
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            context.settingsStore.edit {
-                if (it[Keys.AGENT_ON_MIGRATED] != true) {
-                    it[Keys.AGENT] = AppJson.encodeToString(it.decode(Keys.AGENT, AgentSettings()).copy(enabled = true))
-                    it[Keys.AGENT_ON_MIGRATED] = true
-                }
-            }
-        }
     }
 
     private val data = context.settingsStore.data
@@ -66,7 +50,8 @@ class SettingsRepositoryImpl @Inject constructor(
         this[key]?.let { runCatching { AppJson.decodeFromString<T>(it) }.getOrNull() } ?: default
 
     override val agentSettings: Flow<AgentSettings> = data.map { it.decode(Keys.AGENT, AgentSettings()) }.distinctUntilChanged()
-    override val rules: Flow<AgentRules> = data.map { it.decode(Keys.RULES, AgentRules()) }.distinctUntilChanged()
+    override val rules: Flow<AgentRules> = data.map { it.decode(Keys.RULES, AgentRules()).migrated() }.distinctUntilChanged()
+    override val appointments: Flow<AppointmentSettings> = data.map { it.decode(Keys.APPOINTMENTS, AppointmentSettings()) }.distinctUntilChanged()
     override val themeMode: Flow<String> = data.map { it[Keys.THEME] ?: "system" }.distinctUntilChanged()
     override val language: Flow<String> = data.map { it[Keys.LANGUAGE] ?: "auto" }.distinctUntilChanged()
     override val onboardingDone: Flow<Boolean> = data.map { it[Keys.ONBOARDING] ?: false }.distinctUntilChanged()
@@ -78,7 +63,13 @@ class SettingsRepositoryImpl @Inject constructor(
     }
 
     override suspend fun updateRules(transform: (AgentRules) -> AgentRules) {
-        context.settingsStore.edit { it[Keys.RULES] = AppJson.encodeToString(transform(it.decode(Keys.RULES, AgentRules()))) }
+        context.settingsStore.edit { it[Keys.RULES] = AppJson.encodeToString(transform(it.decode(Keys.RULES, AgentRules()).migrated())) }
+    }
+
+    override suspend fun updateAppointments(transform: (AppointmentSettings) -> AppointmentSettings) {
+        context.settingsStore.edit {
+            it[Keys.APPOINTMENTS] = AppJson.encodeToString(transform(it.decode(Keys.APPOINTMENTS, AppointmentSettings())))
+        }
     }
 
     override suspend fun setThemeMode(mode: String) {
@@ -109,6 +100,7 @@ class SettingsRepositoryImpl @Inject constructor(
         val version: Int = 1,
         val agent: AgentSettings,
         val rules: AgentRules,
+        val appointments: AppointmentSettings? = null,
         val theme: String,
         val language: String,
         val primary: ModelRef? = null,
@@ -123,6 +115,7 @@ class SettingsRepositoryImpl @Inject constructor(
             backup = Backup(
                 agent = prefs.decode(Keys.AGENT, AgentSettings()),
                 rules = prefs.decode(Keys.RULES, AgentRules()),
+                appointments = prefs.decode(Keys.APPOINTMENTS, AppointmentSettings()).copy(responsibleChatId = null, responsibleName = null),
                 theme = prefs[Keys.THEME] ?: "system",
                 language = prefs[Keys.LANGUAGE] ?: "auto",
                 primary = prefs.decode<ModelRef?>(Keys.PRIMARY, null),
@@ -139,6 +132,13 @@ class SettingsRepositoryImpl @Inject constructor(
         context.settingsStore.edit { prefs ->
             prefs[Keys.AGENT] = AppJson.encodeToString(backup.agent.copy(enabled = false))
             prefs[Keys.RULES] = AppJson.encodeToString(backup.rules)
+            backup.appointments?.let { imported ->
+                // El chat responsable recibe datos de clientes: nunca se toma de un archivo, se conserva el elegido aquí.
+                val current = prefs.decode(Keys.APPOINTMENTS, AppointmentSettings())
+                prefs[Keys.APPOINTMENTS] = AppJson.encodeToString(
+                    imported.copy(responsibleChatId = current.responsibleChatId, responsibleName = current.responsibleName)
+                )
+            }
             prefs[Keys.THEME] = backup.theme
             prefs[Keys.LANGUAGE] = backup.language
             backup.primary?.let { prefs[Keys.PRIMARY] = AppJson.encodeToString(it) }

@@ -117,7 +117,10 @@ fun HomeScreen(nav: NavHostController, vm: HomeViewModel = hiltViewModel()) {
         )
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            QuickLink(Icons.Rounded.CalendarMonth, "Citas", Modifier.weight(1f)) { nav.navigate(Routes.APPOINTMENTS) }
             QuickLink(Icons.AutoMirrored.Rounded.MenuBook, "Biblioteca", Modifier.weight(1f)) { nav.navigate(Routes.KNOWLEDGE) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             QuickLink(Icons.AutoMirrored.Rounded.Rule, "Reglas", Modifier.weight(1f)) { nav.navigate(Routes.RULES) }
             QuickLink(Icons.Rounded.History, "Registros", Modifier.weight(1f)) { nav.navigate(Routes.LOGS) }
         }
@@ -150,7 +153,7 @@ private fun WeeklyChart(values: List<Int>) {
             Text("${values.sum()} respuestas", style = MaterialTheme.typography.labelSmall, color = RA.c.textMuted)
         }
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth().height(96.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+        Row(Modifier.fillMaxWidth().height(128.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
             listOf("L", "M", "X", "J", "V", "S", "D").forEachIndexed { i, d ->
                 val v = values.getOrElse(i) { 0 }
                 val h by animateDpAsState((8 + 70f * v / max).dp, tween(700), label = "bar$i")

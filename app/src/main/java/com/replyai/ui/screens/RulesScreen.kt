@@ -121,8 +121,8 @@ fun RulesScreen(onBack: () -> Unit, vm: RulesViewModel = hiltViewModel()) {
 
         RCard(Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                KeywordEditor("Palabras que pausan el agente", rules.pauseKeywords) { v -> vm.update { it.copy(pauseKeywords = v) } }
-                KeywordEditor("Palabras que transfieren a un humano", rules.handoffKeywords) { v -> vm.update { it.copy(handoffKeywords = v) } }
+                KeywordEditor("Palabras o frases que pausan el agente", rules.pauseKeywords) { v -> vm.update { it.copy(pauseKeywords = v) } }
+                KeywordEditor("Frases que transfieren a un humano", rules.handoffKeywords) { v -> vm.update { it.copy(handoffKeywords = v) } }
                 var handoff by remember(rules.handoffMessage) { mutableStateOf(rules.handoffMessage) }
                 Text("Mensaje al transferir", style = MaterialTheme.typography.titleSmall, color = RA.c.text)
                 RTextField(handoff, { handoff = it }, maxLines = 3, modifier = Modifier.fillMaxWidth())
@@ -172,7 +172,7 @@ private fun KeywordEditor(title: String, words: List<String>, onChange: (List<St
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        RTextField(input, { input = it }, placeholder = "Añadir palabra…", modifier = Modifier.weight(1f))
+        RTextField(input, { input = it }, placeholder = "Añadir palabra o frase…", modifier = Modifier.weight(1f))
         Box(Modifier.width(96.dp)) {
             PrimaryButton("Añadir", height = 44.dp, color = RA.c.primary, enabled = input.isNotBlank(), onClick = {
                 val w = input.trim().lowercase()

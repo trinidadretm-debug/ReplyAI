@@ -4,6 +4,15 @@ App Android nativa que se vincula a tu WhatsApp **como dispositivo vinculado (ig
 
 > ⚠️ **Uso responsable.** ReplyAI usa el protocolo no oficial de WhatsApp Web (biblioteca [whatsmeow](https://github.com/tulir/whatsmeow)). La automatización puede ir contra los términos de servicio de WhatsApp y exponer tu número a restricciones. Mantén límites de respuesta y retrasos humanos, y evita los envíos masivos.
 
+<p align="center">
+  <img src="docs/img/inicio.png" width="190" alt="Inicio: interruptor del agente y actividad de la semana">
+  <img src="docs/img/chat.png" width="190" alt="Conversación en la que la IA acuerda una cita">
+  <img src="docs/img/citas.png" width="190" alt="Citas registradas y persona responsable">
+  <img src="docs/img/biblioteca.png" width="190" alt="Biblioteca con datos del negocio y guías de atención">
+</p>
+
+<p align="center"><sub>Capturas de la app con clientes y conversaciones de ejemplo.</sub></p>
+
 ---
 
 ## Instalación
@@ -41,15 +50,34 @@ La sesión se guarda en el almacenamiento privado de la app (excluido de las cop
 
 ## Cómo cargar la biblioteca de conocimiento
 
-**Agente → Abrir biblioteca** (o **Inicio → Biblioteca**):
+**Agente → Abrir biblioteca** (o **Inicio → Biblioteca**).
+
+La app trae una base lista para usar:
+
+- **Guías de atención al cliente:** trato respetuoso, método de atención, quejas, cómo tomar una cita y despedidas. La IA las sigue en todas las conversaciones. Puedes editarlas, apagarlas, borrarlas, crear otras o volver a las originales con *Restaurar base*.
+- **Datos de mi negocio:** una plantilla apagada hasta que la completes. Las líneas con `[completar]` no se usan.
+
+Además puedes añadir tus propias fuentes:
 
 - **PDF:** se extrae el texto página a página con PdfBox-Android y se muestra el número de páginas. Un PDF escaneado sin texto seleccionable da error.
 - **Excel (.xlsx / .xls):** se leen todas las hojas y filas, conservando los encabezados, y se muestra el número de hojas y filas.
-- **Texto:** pega horarios, preguntas frecuentes o políticas y pulsa *Guardar en la biblioteca*.
+- **Texto:** pega horarios, preguntas frecuentes o políticas y pulsa *Guardar*. Se puede editar después.
 
 Cada fuente se procesa en segundo plano con WorkManager y pasa por los estados **Procesando → Indexado**, o **Error** con opción de reintento. Desde el menú ⋯ puedes activar o desactivar, previsualizar, reindexar o eliminar cada fuente.
 
 **Cómo responde el agente:** el contenido se divide en fragmentos de unos 900 caracteres con un solapamiento de 180 y se indexa con **SQLite FTS4**. Antes de cada respuesta, ReplyAI busca los 5 fragmentos más relevantes para el mensaje del cliente, ordenados con el ranking **BM25**, y los añade al prompt. Si no hay información relevante, el agente lo dice y ofrece pasar la consulta a una persona, sin inventar datos.
+
+## Citas y persona responsable
+
+En **Inicio → Citas** eliges los días, el horario, la duración y el **chat responsable**.
+
+- La IA ofrece horas libres, pide confirmación y registra la cita. Si la hora ya está ocupada, no la confirma y propone otras.
+- El chat responsable recibe las citas nuevas, las que cancela el cliente y los clientes que piden hablar con una persona, con sus últimos mensajes. La IA nunca responde en ese chat.
+- En modo borrador, la cita se registra cuando apruebas el mensaje.
+
+<p align="center"><img src="docs/img/borrador.png" width="190" alt="Borrador que reserva una cita al aprobarlo"></p>
+
+Límites actuales: una sola agenda (una cita a la vez), sin recordatorios automáticos, y al cancelar desde la app no se avisa al cliente.
 
 ## Cómo obtener la API key de cada proveedor
 
@@ -81,8 +109,11 @@ En la lista de modelos puedes buscar, filtrar (gratis / de pago / con visión / 
   - Horario y días activos.
   - Retraso humano configurable de 2 a 15 s, con «escribiendo…».
   - Límite de respuestas por contacto y hora.
-  - Palabras clave que pausan el agente o transfieren a una persona.
+  - Palabras o frases completas que pausan el agente o transfieren a una persona, con notificación al dueño.
   - Pausa automática cuando respondes tú a mano.
+- **Sin repeticiones:** si la respuesta es casi igual a otra de las últimas 24 horas, la IA la redacta de nuevo; si insiste, no se envía y te avisa.
+- **Mensajes seguidos:** se juntan y se contestan una sola vez.
+- **Envío seguro:** justo antes de enviar se comprueba que el agente siga activo y que no hayas contestado tú. En modo automático no se responden mensajes con más de 10 minutos de retraso.
 - **Multimedia:** las imágenes se envían a la IA si el modelo tiene visión. Las notas de voz, documentos y vídeos reciben una respuesta configurable.
 - **Registros:** proveedor, modelo, tokens, latencia y errores de cada petición.
 
@@ -92,7 +123,7 @@ En la lista de modelos puedes buscar, filtrar (gratis / de pago / con visión / 
 - La sesión de WhatsApp está en el almacenamiento privado de la app. Las copias de seguridad están desactivadas (`allowBackup=false` y reglas de exclusión).
 - No hay servidores intermedios: los mensajes y los fragmentos de la biblioteca solo viajan al proveedor de IA que elijas.
 - En **Ajustes** puedes:
-  - exportar o importar la configuración (sin keys);
+  - exportar o importar la configuración (sin keys ni chat responsable);
   - borrar el historial;
   - borrar todos los datos y desvincular la cuenta.
 
@@ -103,6 +134,8 @@ En la lista de modelos puedes buscar, filtrar (gratis / de pago / con visión / 
 Requisitos: **JDK 17** (el JBR de Android Studio sirve), **Android SDK 34**, y para el motor de WhatsApp también **Go 1.26+** y **Android NDK r26+**.
 
 ```bash
+git clone --recurse-submodules <URL de este repositorio>
+
 # 1) Motor de WhatsApp: whatsmeow → features/waclient/libs/wabridge.aar
 ./scripts/build-wabridge.sh          # Windows: powershell -File scripts\build-wabridge.ps1
 
@@ -110,20 +143,28 @@ Requisitos: **JDK 17** (el JBR de Android Studio sirve), **Android SDK 34**, y p
 ./gradlew assembleDebug              # → app/build/outputs/apk/debug/app-debug.apk
 ```
 
-El repositorio ya incluye un `wabridge.aar` compilado para arm64-v8a, armeabi-v7a y x86_64. Solo hace falta el paso 1 si cambias `waclient-go-wrapper/` o actualizas `wasmeow-src/` (una copia local de whatsmeow, referenciada con `replace` en `go.mod`).
+El repositorio ya incluye un `wabridge.aar` compilado para arm64-v8a, armeabi-v7a y x86_64. Solo hace falta el paso 1 si cambias `waclient-go-wrapper/` o actualizas `wasmeow-src/` (whatsmeow como submódulo de git, referenciada con `replace` en `go.mod`).
+
+### Pruebas
+
+```bash
+./gradlew :domain:testDebugUnitTest :features:aiagent:testDebugUnitTest
+```
+
+La base de datos usa migraciones de Room: cada cambio de esquema necesita la suya (esquemas en `data/schemas/`).
 
 ### Arquitectura (MVVM + Clean Architecture, Hilt)
 
 ```
 domain/            Modelos y contratos de repositorio (Kotlin puro + serialization)
-data/              Room (chats, contactos, mensajes, biblioteca + FTS4, proveedores, logs, borradores),
+data/              Room (chats, contactos, mensajes, biblioteca + FTS4, proveedores, logs, borradores, citas),
                    DataStore (ajustes/reglas), SecretStore cifrado, extracción PDF/Excel, Worker de indexación, BM25
 features/waclient  WhatsAppRepositoryImpl sobre wabridge.aar: estados, QR (ZXing), reconexión, history sync → Room
 features/aiagent   Proveedores (interfaz AiProvider: Anthropic, OpenAI-compatible) con Retrofit,
-                   detección de modelos, principal/respaldo, y AgentEngine (orquestador del agente)
+                   detección de modelos, principal/respaldo, AgentEngine (orquestador) y AppointmentDesk (agenda)
 app/               UI Jetpack Compose + Material 3 (Plus Jakarta Sans, paleta de la maqueta),
                    AgentService (foreground), BootReceiver, navegación con barra inferior flotante
 waclient-go-wrapper/wabridge   Puente Go ⇄ Kotlin compatible con gomobile (eventos JSON)
 ```
 
-**Flujo de una respuesta** (`AgentEngine`): mensaje entrante → reglas (ámbito, grupos, horario, pausa, palabras clave, límite por hora) → contexto de Room → fragmentos BM25 de la biblioteca → modelo principal (reintentos) → respaldo → «escribiendo…» y retraso humano → envío o borrador → registro.
+**Flujo de una respuesta** (`AgentEngine`): mensaje entrante → reglas (ámbito, grupos, horario, pausa, palabras clave, límite por hora) → contexto de Room → guías y fragmentos BM25 de la biblioteca → agenda → modelo principal (reintentos) → respaldo → «escribiendo…» y retraso humano → envío o borrador → registro.

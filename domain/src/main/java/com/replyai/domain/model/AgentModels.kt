@@ -12,7 +12,8 @@ enum class ResponseLength(val label: String, val maxSentences: Int) {
 
 @Serializable
 data class AgentSettings(
-    val enabled: Boolean = true,
+    /** Apagado hasta que el dueño lo active: al vincular WhatsApp no se debe escribir a nadie sin su permiso. */
+    val enabled: Boolean = false,
     val prompt: String = PromptTemplates.DEFAULT_PROMPT,
     val templateId: String = PromptTemplates.CUSTOMER_SERVICE.id,
     val temperature: Float = 0.4f,
@@ -46,11 +47,26 @@ data class AgentRules(
     val markAsRead: Boolean = true,
     val maxPerContactPerHour: Int = 10,
     val pauseKeywords: List<String> = listOf("stop", "pausa"),
-    val handoffKeywords: List<String> = listOf("humano", "persona", "asesor"),
+    val handoffKeywords: List<String> = DEFAULT_HANDOFF_KEYWORDS,
     val handoffMessage: String = "Te paso con una persona del equipo, en breve te responde.",
     val pauseOnManualReply: Boolean = true,
     val manualPauseMinutes: Int = 60
-)
+) {
+    /**
+     * Las primeras versiones guardaban palabras sueltas («persona») que saltaban con «¿precio por persona?».
+     * Si el usuario no las cambió, se sustituyen por las frases actuales.
+     */
+    fun migrated(): AgentRules =
+        if (handoffKeywords == LEGACY_HANDOFF_KEYWORDS) copy(handoffKeywords = DEFAULT_HANDOFF_KEYWORDS) else this
+
+    companion object {
+        val LEGACY_HANDOFF_KEYWORDS = listOf("humano", "persona", "asesor")
+        val DEFAULT_HANDOFF_KEYWORDS = listOf(
+            "hablar con una persona", "hablar con un humano", "hablar con un asesor", "hablar con alguien",
+            "atención humana", "agente humano", "persona real", "quiero un asesor"
+        )
+    }
+}
 
 data class PromptTemplate(val id: String, val name: String, val prompt: String)
 
@@ -92,6 +108,7 @@ data class Draft(
     val chatId: String,
     val chatTitle: String,
     val incomingText: String,
+    /** Puede incluir marcas de [AgentReply]: se ejecutan al aprobar el borrador. */
     val proposedReply: String,
     val createdAt: Long
 )
