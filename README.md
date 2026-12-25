@@ -17,7 +17,7 @@ App Android nativa que se vincula a tu WhatsApp **como dispositivo vinculado (ig
 
 ## Instalación
 
-1. Instala el APK (`app/build/outputs/apk/debug/app-debug.apk`) en un teléfono con **Android 8.0 (API 26) o superior**. Hace falta activar «Instalar apps de origen desconocido».
+1. Descarga el APK desde [**Releases**](https://github.com/trinidadretm-debug/ReplyAI/releases) (o [compílalo](#compilar-desde-el-código)) e instálalo en un teléfono con **Android 8.0 (API 26) o superior**. Hace falta activar «Instalar apps de origen desconocido».
 2. Abre ReplyAI y completa los **4 pasos del onboarding**:
    1. **Bienvenida y permisos:** notificaciones, sin optimización de batería y aceptación del aviso de uso responsable.
    2. **Proveedor de IA:** pega una API key y pulsa *Verificar*.
