@@ -153,6 +153,16 @@ El repositorio ya incluye un `wabridge.aar` compilado para arm64-v8a, armeabi-v7
 
 La base de datos usa migraciones de Room: cada cambio de esquema necesita la suya (esquemas en `data/schemas/`).
 
+### Publicar una versión
+
+Con los cambios ya guardados en `main`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Notas "Qué cambió"
+```
+
+Sube el número en `version.properties`, pasa las pruebas, compila, guarda el commit y publica el APK en *Releases*. Sin más opciones avanza al número siguiente (`1.0.0-beta.1` → `1.0.0-beta.2`, `1.0.0` → `1.0.1`). Con `-Tipo estable`, `menor` o `mayor` eliges otro salto, y con `-Simular` solo muestra cuál sería.
+
 ### Arquitectura (MVVM + Clean Architecture, Hilt)
 
 ```
@@ -168,3 +178,7 @@ waclient-go-wrapper/wabridge   Puente Go ⇄ Kotlin compatible con gomobile (eve
 ```
 
 **Flujo de una respuesta** (`AgentEngine`): mensaje entrante → reglas (ámbito, grupos, horario, pausa, palabras clave, límite por hora) → contexto de Room → guías y fragmentos BM25 de la biblioteca → agenda → modelo principal (reintentos) → respaldo → «escribiendo…» y retraso humano → envío o borrador → registro.
+
+## Licencia
+
+[MIT](LICENSE). El motor de WhatsApp, [whatsmeow](https://github.com/tulir/whatsmeow), se distribuye con su propia licencia, MPL-2.0; el resto de dependencias conserva las suyas.
