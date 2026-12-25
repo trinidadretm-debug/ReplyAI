@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="template_names">
+        <item>Asistente personal</item>
+        <item>Servicio al cliente</item>
+        <item>Ventas</item>
+        <item>Soporte técnico</item>
+        <item>Ausencia/Vacaciones</item>
+    </string-array>
+
+    <string-array name="template_values">
+        <item>personal</item>
+        <item>customer_service</item>
+        <item>sales</item>
+        <item>support</item>
+        <item>outofoffice</item>
+    </string-array>
+
+    <string-array name="theme_options">
+        <item>Claro</item>
+        <item>Oscuro</item>
+        <item>Sistema</item>
+    </string-array>
+
+    <string-array name="theme_values">
+        <item>light</item>
+        <item>dark</item>
+        <item>system</item>
+    </string-array>
+
+    <string-array name="language_options">
+        <item>Español</item>
+        <item>Inglés</item>
+    </string-array>
+
+    <string-array name="language_values">
+        <item>es</item>
+        <item>en</item>
+    </string-array>
+</resources>

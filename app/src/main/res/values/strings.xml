@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ReplyAI</string>
+    <string name="app_description">Tu asistente de IA para WhatsApp</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_title_1">ReplyAI</string>
+    <string name="onboarding_subtitle_1">Tu asistente de IA para WhatsApp</string>
+    <string name="onboarding_title_2">Vincula tu WhatsApp</string>
+    <string name="onboarding_subtitle_2">Conecta tu cuenta de forma segura como un dispositivo más</string>
+    <string name="onboarding_title_3">Personaliza tu agente</string>
+    <string name="onboarding_subtitle_3">Configura prompts, conocimiento y reglas para que responda como tú quieras</string>
+    <string name="onboarding_next">Siguiente</string>
+    <string name="onboarding_start">Comenzar</string>
+
+    <!-- Connection -->
+    <string name="connection_title">Vincula tu WhatsApp</string>
+    <string name="connection_subtitle">Escanea el código QR con WhatsApp Web</string>
+    <string name="connection_step_1">Abre WhatsApp en tu teléfono</string>
+    <string name="connection_step_2">Ajustes → Dispositivos vinculados → Vincular un dispositivo</string>
+    <string name="connection_step_3">Apunta la cámara al código QR</string>
+    <string name="connection_expires">Expira en %ds</string>
+    <string name="connection_phone_code">O vincular con número de teléfono</string>
+    <string name="connection_connecting">Conectando...</string>
+    <string name="connection_syncing">Sincronizando...</string>
+    <string name="connection_connected">¡Conectado!</string>
+    <string name="connection_connected_subtitle">Tu WhatsApp está vinculado correctamente</string>
+    <string name="connection_continue">Continuar</string>
+    <string name="connection_retry">Reintentar</string>
+    <string name="connection_error">Error de conexión</string>
+    <string name="connection_pairing_code">Código de emparejamiento</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_title">ReplyAI</string>
+    <string name="dashboard_agent">Agente de IA</string>
+    <string name="dashboard_agent_active">Activo - Respondiendo</string>
+    <string name="dashboard_agent_inactive">Desactivado</string>
+    <string name="dashboard_responses_today">respuestas hoy</string>
+    <string name="dashboard_time_saved">tiempo ahorrado</string>
+    <string name="dashboard_latency">latencia media</string>
+    <string name="dashboard_weekly">Mensajes esta semana</string>
+    <string name="dashboard_drafts">Revisar %d borradores pendientes</string>
+    <string name="dashboard_quick_actions">Acciones rápidas</string>
+    <string name="dashboard_conversations">Ver conversaciones</string>
+    <string name="dashboard_conversations_subtitle">Chats activos</string>
+    <string name="dashboard_agent_config">Configurar agente</string>
+    <string name="dashboard_agent_config_subtitle">Prompt y reglas</string>
+    <string name="dashboard_knowledge">Base de conocimiento</string>
+    <string name="dashboard_knowledge_subtitle">Documentos cargados</string>
+    <string name="dashboard_logs">Registros</string>
+    <string name="dashboard_logs_subtitle">Historial de respuestas</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Inicio</string>
+    <string name="nav_chats">Chats</string>
+    <string name="nav_agent">Agente</string>
+    <string name="nav_models">Modelos</string>
+    <string name="nav_settings">Ajustes</string>
+
+    <!-- Chat List -->
+    <string name="chat_list_title">Conversaciones</string>
+    <string name="chat_search">Buscar contacto...</string>
+    <string name="chat_tab_all">Todas</string>
+    <string name="chat_tab_ai">IA activa</string>
+    <string name="chat_tab_paused">Pausadas</string>
+
+    <!-- Agent -->
+    <string name="agent_title">Agente</string>
+    <string name="agent_template">Plantilla de prompt</string>
+    <string name="agent_prompt">Prompt del agente</string>
+    <string name="agent_prompt_hint">Cómo debe actuar el agente con los clientes</string>
+    <string name="agent_knowledge">Biblioteca de conocimiento</string>
+    <string name="agent_knowledge_subtitle">Usar documentos cargados</string>
+    <string name="agent_creativity">Creatividad</string>
+    <string name="agent_creativity_low">Más abajo</string>
+    <string name="agent_creativity_high">más preciso</string>
+    <string name="agent_reset">Restablecer</string>
+    <string name="agent_save">Guardar cambios</string>
+
+    <!-- Knowledge -->
+    <string name="knowledge_title">Biblioteca de conocimiento</string>
+    <string name="knowledge_add">Añadir conocimiento</string>
+    <string name="knowledge_pdf">PDF</string>
+    <string name="knowledge_excel">Excel</string>
+    <string name="knowledge_text">Texto</string>
+    <string name="knowledge_documents">Documentos cargados</string>
+    <string name="knowledge_empty">Aún no hay documentos</string>
+    <string name="knowledge_empty_subtitle">Sube PDFs, Excels o agrega texto para que la IA pueda responder mejor</string>
+    <string name="knowledge_add_text">Agregar texto</string>
+    <string name="knowledge_title_label">Título</string>
+    <string name="knowledge_content_label">Contenido</string>
+    <string name="knowledge_cancel">Cancelar</string>
+    <string name="knowledge_save">Guardar en la biblioteca</string>
+    <string name="knowledge_indexing">Procesando documento...</string>
+    <string name="knowledge_indexed">Indexado</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Ajustes</string>
+    <string name="settings_appearance">Apariencia</string>
+    <string name="settings_theme">Tema</string>
+    <string name="settings_theme_subtitle">Cambiar apariencia</string>
+    <string name="settings_notifications">Notificaciones</string>
+    <string name="settings_notifications_subtitle">Recibir alertas de mensajes</string>
+    <string name="settings_privacy">Privacidad</string>
+    <string name="settings_auto_read">Leer automáticamente</string>
+    <string name="settings_auto_read_subtitle">Marcar mensajes como leídos</string>
+    <string name="settings_account">Cuenta</string>
+    <string name="settings_sign_out">Cerrar sesión</string>
+
+    <!-- Logs -->
+    <string name="logs_title">Registros</string>
+    <string name="logs_empty">No hay registros aún</string>
+    <string name="logs_original">Original:</string>
+    <string name="logs_ai">IA:</string>
+
+    <!-- Chat Detail -->
+    <string name="chat_input_hint">Escribe un mensaje...</string>
+    <string name="chat_send">Enviar</string>
+
+    <!-- Buttons -->
+    <string name="button_back">Volver</string>
+    <string name="button_save">Guardar</string>
+    <string name="button_cancel">Cancelar</string>
+    <string name="button_delete">Eliminar</string>
+    <string name="button_edit">Editar</string>
+    <string name="button_refresh">Refrescar</string>
+
+    <!-- Status -->
+    <string name="status_connected">Conectado</string>
+    <string name="status_disconnected">Desconectado</string>
+    <string name="status_connecting">Conectando</string>
+    <string name="status_active">Activo</string>
+    <string name="status_paused">Pausado</string>
+</resources>

@@ -1,0 +1,3 @@
+[submodule "wasmeow-src"]
+	path = wasmeow-src
+	url = https://github.com/tulir/whatsmeow.git

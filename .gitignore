@@ -1,0 +1,18 @@
+# Compilación y cachés
+build/
+.gradle/
+.gradle-home/
+gradle-cache/
+.kotlin/
+.tooling/
+*.apk
+*.aab
+
+# Configuración local y secretos
+local.properties
+*.jks
+*.keystore
+.claude/settings.local.json
+.idea/
+.vscode/
+acl-recovery/
